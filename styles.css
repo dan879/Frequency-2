@@ -464,3 +464,88 @@ input[type="range"] {
     width: 100px;
   }
 }
+/* YouTube integration */
+
+.youtube-search {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.youtube-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #444;
+  border-radius: 8px;
+  background: #242424;
+  color: white;
+  font-size: 16px;
+}
+
+.youtube-search input:focus {
+  border-color: #b8f36a;
+  outline: none;
+}
+
+.youtube-search button {
+  white-space: nowrap;
+}
+
+.youtube-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  margin-bottom: 8px;
+  border: 0;
+  background: #202020;
+  color: white;
+  border-radius: 8px;
+}
+
+.youtube-result .online-art {
+  width: 96px;
+  flex: 0 0 96px;
+}
+
+.youtube-result .online-art img {
+  display: block;
+  width: 100%;
+  border-radius: 5px;
+}
+
+.youtube-result .track-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.youtube-result .track-info strong,
+.youtube-result .track-info span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.youtube-result .track-info span {
+  color: #aaa;
+  margin-top: 5px;
+}
+
+.youtube-player {
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.youtube-player iframe {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border: 0;
+  border-radius: 10px;
+}
