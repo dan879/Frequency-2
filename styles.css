@@ -52,3 +52,82 @@
 .catalogue-track button:disabled {
   opacity: .4;
 }
+
+/* Frequency mobile catalogue redesign */
+
+.online-library {
+  margin-top: 30px;
+  padding-bottom: 125px;
+}
+
+.catalogue-track {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px;
+  margin: 5px 0;
+  background: #151815;
+  border: 1px solid #ffffff0d;
+  border-radius: 13px;
+  min-width: 0;
+}
+
+.catalogue-track .art {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  width: 58px;
+  height: 58px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.catalogue-track .track-info {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.catalogue-track .track-info strong {
+  font-size: 14px;
+}
+
+.catalogue-track .track-info span {
+  font-size: 12px;
+}
+
+.catalogue-track button,
+.catalogue-track a {
+  grid-column: 2;
+  width: fit-content;
+  max-width: 100%;
+  padding: 9px 13px;
+  border: none;
+  border-radius: 20px;
+  background: #b8f36a;
+  color: #10150b;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.catalogue-track button {
+  grid-row: 2;
+}
+
+.catalogue-track a {
+  grid-row: 3;
+}
+
+.catalogue-track button:disabled {
+  opacity: .45;
+}
+
+.online-library,
+.catalogue-track {
+  overflow-wrap: anywhere;
+}
+
+body {
+  overflow-x: hidden;
+}
