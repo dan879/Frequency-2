@@ -1,292 +1,391 @@
-
-const audio = document.getElementById('audio');
-const picker = document.getElementById('filePicker');
 const $ = id => document.getElementById(id);
 
+const audio = $('audio');
+const filePicker = $('filePicker');
+
 let songs = [];
-let current = -1;
-let liked = new Set();
+let current = null;
+let currentType = null;
+let liked = new Set(JSON.parse(localStorage.getItem('frequency-liked') || '[]'));
 let tab = 'all';
-let onlineTrack = false;
 let searchTimer;
+let searchRequest = 0;
+let objectUrls = [];
 
-const fmt = seconds => {
-  if (!isFinite(seconds)) return '0:00';
-  return Math.floor(seconds / 60) + ':' +
-    String(Math.floor(seconds % 60)).padStart(2, '0');
-};
+const DB_NAME = 'frequency-library';
+const STORE = 'tracks';
 
-function choose() {
-  picker.click();
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE)) {
+        db.createObjectStore(STORE, {
+          keyPath: 'id',
+          autoIncrement: true
+        });
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
 }
 
-$('addMusic').onclick = choose;
-$('emptyAdd').onclick = choose;
+async function saveTrack(file) {
+  const db = await openDatabase();
 
-picker.onchange = () => {
-  [...picker.files].forEach(file => {
-    if (!file.type.startsWith('audio/')) return;
-
-    songs.push({
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE, 'readwrite');
+    const request = transaction.objectStore(STORE).add({
+      name: file.name,
       file,
-      url: URL.createObjectURL(file),
-      title: file.name.replace(/\.[^.]+$/, ''),
-      artist: 'Local audio'
+      added: Date.now()
     });
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
+}
 
-  render();
-  picker.value = '';
-};
+async function loadTracks() {
+  const db = await openDatabase();
 
-function render() {
-  const visible = songs
-    .map((song, index) => ({ ...song, index }))
-    .filter(song => tab === 'all' || liked.has(song.index));
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(STORE, 'readonly')
+      .objectStore(STORE).getAll();
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function makeTrack(record) {
+  const url = URL.createObjectURL(record.file);
+  objectUrls.push(url);
+
+  return {
+    id: String(record.id),
+    title: record.name.replace(/\.[^/.]+$/, ''),
+    artist: 'Your music',
+    url,
+    artwork: '',
+    type: 'local'
+  };
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;'
+  })[character]);
+}
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds)) return '0:00';
+
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function saveLikes() {
+  localStorage.setItem('frequency-liked', JSON.stringify([...liked]));
+}
+
+function isLiked(track) {
+  return liked.has(`${track.type}-${track.id}`);
+}
+
+function toggleLike(track) {
+  const key = `${track.type}-${track.id}`;
+
+  if (liked.has(key)) {
+    liked.delete(key);
+  } else {
+    liked.add(key);
+  }
+
+  saveLikes();
+  renderTracks();
+  updatePlayer();
+}
+
+function updatePlayer() {
+  if (!current) return;
+
+  $('nowTitle').textContent = current.title;
+  $('nowArtist').textContent = current.artist;
+  $('cover').innerHTML = current.artwork
+    ? `<img src="${escapeHTML(current.artwork)}" alt="">`
+    : '♫';
+
+  $('likeCurrent').textContent = isLiked(current) ? '♥' : '♡';
+}
+
+function renderTracks() {
+  const visible = tab === 'liked'
+    ? songs.filter(isLiked)
+    : songs;
 
   $('songCount').textContent =
-    songs.length + ' track' + (songs.length === 1 ? '' : 's');
+    `${visible.length} track${visible.length === 1 ? '' : 's'}`;
 
   $('empty').style.display = visible.length ? 'none' : 'block';
-  $('tracks').innerHTML = '';
 
-  visible.forEach(song => {
-    const element = document.createElement('div');
-    element.className = 'track';
-
-    element.innerHTML = `
-      <div class="art">♫</div>
-      <div class="track-info">
-        <strong></strong>
-        <span>Local audio</span>
-      </div>
-      <button aria-label="Like song">
-        ${liked.has(song.index) ? '♥' : '♡'}
+  $('tracks').innerHTML = visible.map(track => `
+    <div class="track-row" data-id="${escapeHTML(track.id)}">
+      <button class="track-play" data-play="${escapeHTML(track.id)}">
+        ${current?.id === track.id && !audio.paused ? 'Ⅱ' : '▶'}
       </button>
-    `;
-
-    element.querySelector('strong').textContent = song.title;
-
-    element.querySelector('.track-info').onclick = () => {
-      load(song.index, true);
-    };
-
-    element.querySelector('button').onclick = () => {
-      liked.has(song.index)
-        ? liked.delete(song.index)
-        : liked.add(song.index);
-
-      render();
-    };
-
-    $('tracks').append(element);
-  });
+      <div class="track-info">
+        <strong>${escapeHTML(track.title)}</strong>
+        <span>${escapeHTML(track.artist)}</span>
+      </div>
+      <button class="heart" data-like="${escapeHTML(track.id)}">
+        ${isLiked(track) ? '♥' : '♡'}
+      </button>
+    </div>
+  `).join('');
 }
 
-function load(index, autoplay) {
-  if (!songs[index]) return;
+async function importMusic(files) {
+  const audioFiles = [...files].filter(file =>
+    file.type.startsWith('audio/') ||
+    /\.(mp3|m4a|wav|aac|flac|ogg)$/i.test(file.name)
+  );
 
-  onlineTrack = false;
-  current = index;
-  audio.src = songs[index].url;
-
-  $('nowTitle').textContent = songs[index].title;
-  $('nowArtist').textContent = 'Local audio';
-  $('likeCurrent').textContent =
-    liked.has(index) ? '♥' : '♡';
-
-  if (autoplay) audio.play();
-
-  $('play').textContent = audio.paused ? '▶' : 'Ⅱ';
-}
-
-$('play').onclick = () => {
-  if (audio.paused) {
-    if (!audio.src && songs.length) {
-      load(0, true);
-    } else {
-      audio.play();
-    }
-  } else {
-    audio.pause();
-  }
-};
-
-$('next').onclick = () => {
-  if (songs.length) {
-    load((current + 1) % songs.length, true);
-  }
-};
-
-$('prev').onclick = () => {
-  if (songs.length) {
-    load((current - 1 + songs.length) % songs.length, true);
-  }
-};
-
-$('likeCurrent').onclick = () => {
-  if (current < 0) return;
-
-  liked.has(current)
-    ? liked.delete(current)
-    : liked.add(current);
-
-  $('likeCurrent').textContent =
-    liked.has(current) ? '♥' : '♡';
-
-  render();
-};
-
-audio.onplay = () => $('play').textContent = 'Ⅱ';
-audio.onpause = () => $('play').textContent = '▶';
-
-audio.onended = () => {
-  if (onlineTrack) {
-    onlineTrack = false;
-    $('play').textContent = '▶';
-  } else {
-    $('next').click();
-  }
-};
-
-audio.ontimeupdate = () => {
-  if (audio.duration) {
-    $('seek').value = audio.currentTime / audio.duration * 100;
-    $('elapsed').textContent = fmt(audio.currentTime);
-    $('duration').textContent = fmt(audio.duration);
-  }
-};
-
-$('seek').oninput = event => {
-  if (audio.duration) {
-    audio.currentTime =
-      audio.duration * event.target.value / 100;
-  }
-};
-
-$('volume').oninput = event => {
-  audio.volume = event.target.value;
-};
-
-audio.volume = 0.8;
-
-document.querySelectorAll('.tab').forEach(button => {
-  button.onclick = () => {
-    tab = button.dataset.tab;
-
-    document.querySelectorAll('.tab').forEach(item => {
-      item.classList.toggle('active', item === button);
-    });
-
-    render();
-  };
-});
-
-// Online music catalogue
-async function searchMusic(query) {
-  const results = $('searchResults');
-  const status = $('searchStatus');
-
-  if (!results || !status) return;
-
-  if (!query.trim()) {
-    results.innerHTML = '';
-    status.textContent = '';
+  if (!audioFiles.length) {
+    alert('No supported audio files found.');
     return;
   }
 
-  status.textContent = 'Searching...';
-  results.innerHTML = '';
-
   try {
-    const response = await fetch(
-      'https://itunes.apple.com/search?term=' +
-      encodeURIComponent(query) +
-      '&entity=song&limit=20&country=gb'
-    );
-
-    const data = await response.json();
-
-    results.innerHTML = '';
-
-    if (!data.results.length) {
-      status.textContent = 'No results found.';
-      return;
+    for (const file of audioFiles) {
+      const id = await saveTrack(file);
+      const record = { id, file, name: file.name };
+      songs.push(makeTrack(record));
     }
 
-    status.textContent = data.results.length + ' results found';
-
-    data.results.forEach(track => {
-      const card = document.createElement('div');
-      card.className = 'track catalogue-track';
-
-      const artwork = document.createElement('img');
-      artwork.className = 'art';
-      artwork.src = track.artworkUrl100 || '';
-      artwork.alt = '';
-
-      const info = document.createElement('div');
-      info.className = 'track-info';
-
-      const title = document.createElement('strong');
-      title.textContent = track.trackName;
-
-      const artist = document.createElement('span');
-      artist.textContent = track.artistName;
-
-      info.append(title, artist);
-
-      const preview = document.createElement('button');
-      preview.textContent = track.previewUrl ? '▶ Preview' : 'Unavailable';
-
-      preview.disabled = !track.previewUrl;
-
-      preview.onclick = () => {
-        onlineTrack = true;
-        current = -1;
-        audio.src = track.previewUrl;
-
-        $('nowTitle').textContent = track.trackName;
-        $('nowArtist').textContent = track.artistName;
-        $('likeCurrent').textContent = '♡';
-
-        audio.play();
-      };
-
-      const link = document.createElement('a');
-      link.href = track.trackViewUrl;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = 'Apple Music';
-
-      card.append(artwork, info, preview, link);
-      results.append(card);
-    });
-
+    renderTracks();
   } catch (error) {
-    status.textContent = 'Search failed. Please try again.';
+    console.error(error);
+    alert('Could not save your music. Please try again.');
+  }
+
+  filePicker.value = '';
+}
+
+function playTrack(track) {
+  if (!track) return;
+
+  current = track;
+  currentType = track.type;
+  audio.src = track.url;
+  audio.play().catch(error => console.log('Playback:', error));
+  updatePlayer();
+  renderTracks();
+}
+
+async function searchCatalogue(query) {
+  const requestId = ++searchRequest;
+
+  if (!query.trim()) {
+    $('searchResults').innerHTML = '';
+    $('searchStatus').textContent = '';
+    return;
+  }
+
+  $('searchStatus').textContent = 'Searching...';
+
+  try {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=20&country=gb`;
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (requestId !== searchRequest) return;
+
+    const results = data.results || [];
+
+    $('searchStatus').textContent =
+      results.length ? `${results.length} results` : 'No results found.';
+
+    $('searchResults').innerHTML = results.map(track => `
+      <button class="track-row online-track"
+        data-online="${escapeHTML(track.trackId)}"
+        data-url="${escapeHTML(track.previewUrl || '')}"
+        data-title="${escapeHTML(track.trackName)}"
+        data-artist="${escapeHTML(track.artistName)}"
+        data-art="${escapeHTML(track.artworkUrl100 || '')}">
+        <span class="track-play">▶</span>
+        <span class="track-info">
+          <strong>${escapeHTML(track.trackName)}</strong>
+          <span>${escapeHTML(track.artistName)}</span>
+        </span>
+        <span class="online-art">
+          ${track.artworkUrl100
+            ? `<img src="${escapeHTML(track.artworkUrl100)}" alt="">`
+            : '♫'}
+        </span>
+      </button>
+    `).join('');
+  } catch (error) {
+    if (requestId !== searchRequest) return;
+    $('searchStatus').textContent = 'Search unavailable. Check your connection.';
   }
 }
 
-// Only activate catalogue search once its HTML exists
-const catalogueSearch = $('catalogueSearch');
+// Import buttons
+$('addMusic').addEventListener('click', () => filePicker.click());
 
-if (catalogueSearch) {
-  catalogueSearch.addEventListener('input', event => {
-    clearTimeout(searchTimer);
+document.querySelectorAll('#emptyAdd').forEach(button => {
+  button.addEventListener('click', () => filePicker.click());
+});
 
-    const query = event.target.value;
+filePicker.addEventListener('change', event => {
+  importMusic(event.target.files);
+});
 
-    searchTimer = setTimeout(() => {
-      searchMusic(query);
-    }, 450);
+// Library tabs
+document.querySelectorAll('.tab').forEach(button => {
+  button.addEventListener('click', () => {
+    tab = button.dataset.tab;
+
+    document.querySelectorAll('.tab').forEach(item =>
+      item.classList.toggle('active', item === button)
+    );
+
+    renderTracks();
   });
+});
+
+// Play and like local tracks
+$('tracks').addEventListener('click', event => {
+  const playButton = event.target.closest('[data-play]');
+  const likeButton = event.target.closest('[data-like]');
+
+  if (playButton) {
+    const track = songs.find(song => song.id === playButton.dataset.play);
+    if (track) playTrack(track);
+  }
+
+  if (likeButton) {
+    const track = songs.find(song => song.id === likeButton.dataset.like);
+    if (track) toggleLike(track);
+  }
+});
+
+// Online catalogue playback
+$('searchResults').addEventListener('click', event => {
+  const button = event.target.closest('[data-online]');
+  if (!button) return;
+
+  const url = button.dataset.url;
+
+  if (!url) {
+    alert('A preview is not available for this track.');
+    return;
+  }
+
+  const track = {
+    id: button.dataset.online,
+    title: button.dataset.title,
+    artist: button.dataset.artist,
+    artwork: button.dataset.art,
+    url,
+    type: 'online'
+  };
+
+  playTrack(track);
+});
+
+// Search
+$('catalogueSearch').addEventListener('input', event => {
+  clearTimeout(searchTimer);
+
+  const query = event.target.value;
+  searchTimer = setTimeout(() => searchCatalogue(query), 450);
+});
+
+// Player controls
+$('play').addEventListener('click', () => {
+  if (!current) {
+    if (songs.length) playTrack(songs[0]);
+    return;
+  }
+
+  if (audio.paused) {
+    audio.play();
+  } else {
+    audio.pause();
+  }
+});
+
+$('prev').addEventListener('click', () => {
+  if (!songs.length) return;
+
+  const index = songs.findIndex(song => song.id === current?.id);
+  playTrack(songs[(index <= 0 ? songs.length : index) - 1]);
+});
+
+$('next').addEventListener('click', () => {
+  if (!songs.length) return;
+
+  const index = songs.findIndex(song => song.id === current?.id);
+  playTrack(songs[(index + 1) % songs.length]);
+});
+
+$('likeCurrent').addEventListener('click', () => {
+  if (current) toggleLike(current);
+});
+
+audio.addEventListener('play', () => {
+  $('play').textContent = 'Ⅱ';
+  renderTracks();
+});
+
+audio.addEventListener('pause', () => {
+  $('play').textContent = '▶';
+  renderTracks();
+});
+
+audio.addEventListener('timeupdate', () => {
+  $('elapsed').textContent = formatTime(audio.currentTime);
+  $('duration').textContent = formatTime(audio.duration);
+
+  if (Number.isFinite(audio.duration)) {
+    $('seek').value = audio.currentTime / audio.duration * 100;
+  }
+});
+
+$('seek').addEventListener('input', event => {
+  if (Number.isFinite(audio.duration)) {
+    audio.currentTime = event.target.value / 100 * audio.duration;
+  }
+});
+
+$('volume').addEventListener('input', event => {
+  audio.volume = Number(event.target.value);
+});
+
+audio.volume = 0.8;
+
+// Load saved music when the app opens
+async function initialise() {
+  try {
+    const records = await loadTracks();
+    songs = records.map(makeTrack);
+    renderTracks();
+  } catch (error) {
+    console.error('Could not load saved music:', error);
+    $('searchStatus').textContent = 'Your saved library could not be loaded.';
+  }
 }
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  });
-}
-
-render();
+initialise();
