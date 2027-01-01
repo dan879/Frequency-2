@@ -389,3 +389,93 @@ async function initialise() {
 }
 
 initialise();
+// YouTube integration
+const YOUTUBE_API_KEY = 'AIzaSyBSu8fj8QQbgiVjyVqtjZNqCvbJDOStdCs';
+
+const youtubeInput = document.getElementById('youtubeSearch');
+const youtubeButton = document.getElementById('youtubeSearchBtn');
+const youtubeStatus = document.getElementById('youtubeStatus');
+const youtubeResults = document.getElementById('youtubeResults');
+const youtubePlayer = document.getElementById('youtubePlayer');
+
+async function searchYouTube() {
+  const query = youtubeInput.value.trim();
+
+  if (!query) return;
+
+  youtubeStatus.textContent = 'Searching YouTube...';
+  youtubeResults.innerHTML = '';
+
+  try {
+    const url = new URL('https://www.googleapis.com/youtube/v3/search');
+
+    url.search = new URLSearchParams({
+      part: 'snippet',
+      q: query,
+      type: 'video',
+      videoCategoryId: '10',
+      maxResults: '12',
+      key: YOUTUBE_API_KEY
+    });
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error?.message || 'YouTube search failed.');
+    }
+
+    const videos = data.items || [];
+
+    youtubeStatus.textContent = videos.length
+      ? `${videos.length} results found`
+      : 'No results found.';
+
+    youtubeResults.innerHTML = videos.map(video => `
+      <button class="track-row youtube-result"
+        data-video="${escapeHTML(video.id.videoId)}">
+        <span class="online-art">
+          <img src="${escapeHTML(video.snippet.thumbnails.medium.url)}" alt="">
+        </span>
+        <span class="track-info">
+          <strong>${escapeHTML(video.snippet.title)}</strong>
+          <span>${escapeHTML(video.snippet.channelTitle)}</span>
+        </span>
+        <span class="track-play">▶</span>
+      </button>
+    `).join('');
+
+  } catch (error) {
+    youtubeStatus.textContent = error.message;
+  }
+}
+
+youtubeButton.addEventListener('click', searchYouTube);
+
+youtubeInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter') searchYouTube();
+});
+
+youtubeResults.addEventListener('click', event => {
+  const result = event.target.closest('[data-video]');
+  if (!result) return;
+
+  const videoId = result.dataset.video;
+
+  youtubePlayer.innerHTML = `
+    <iframe
+      width="100%"
+      height="220"
+      src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1"
+      title="YouTube music player"
+      frameborder="0"
+      allow="autoplay; encrypted-media; picture-in-picture"
+      allowfullscreen>
+    </iframe>
+  `;
+
+  youtubePlayer.scrollIntoView({
+    behavior: 'smooth',
+    block: 'nearest'
+  });
+});
