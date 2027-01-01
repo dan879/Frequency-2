@@ -131,3 +131,30 @@
 body {
   overflow-x: hidden;
 }
+
+.catalogue-track {
+  display: grid !important;
+  grid-template-columns: 58px minmax(0, 1fr) !important;
+  gap: 10px 12px !important;
+  align-items: center;
+}
+
+.catalogue-track .art {
+  grid-column: 1;
+  grid-row: 1 / 4;
+}
+
+.catalogue-track .track-info {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.catalogue-track button {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.catalogue-track a {
+  grid-column: 2;
+  grid-row: 3;
+}
