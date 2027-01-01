@@ -1,9 +1,10 @@
+
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101010">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121212">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Frequency">
@@ -13,58 +14,101 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><span class="logo">≋</span><span>FREQUENCY</span></div>
-    <button id="addMusic" class="add-btn">＋ Add music</button>
-    <input id="filePicker" type="file" accept="audio/*" multiple hidden>
-  </header>
-  <main>
-    <section class="welcome">
-      <p class="eyebrow">YOUR MUSIC, YOUR SPACE</p>
-      <h1>Good evening.</h1>
-      <p class="sub">A little place for the music you love.</p>
-    </section>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">≋</span>
+    <span>FREQUENCY</span>
+  </div>
+  <button id="addMusic" class="add-btn">＋ Add music</button>
+  <input id="filePicker" type="file" accept="audio/*" multiple hidden>
+</header>
+
+<main class="home">
+
+  <section class="welcome">
+    <p class="eyebrow">YOUR SOUND. YOUR WORLD.</p>
+    <h1>Good evening.</h1>
+    <p class="sub">Your music lives here.</p>
+  </section>
+
+  <section class="quick-access">
+    <h2>Your collection</h2>
+    <div class="quick-grid">
+      <button class="quick-card" id="emptyAdd">
+        <span class="quick-icon">♫</span>
+        <span>Your music</span>
+      </button>
+      <button class="quick-card" onclick="document.getElementById('catalogueSearch').focus()">
+        <span class="quick-icon">⌕</span>
+        <span>Discover</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="library">
+    <div class="section-head">
+      <h2>Made for you</h2>
+      <span id="songCount">0 tracks</span>
+    </div>
+
     <nav class="tabs">
       <button class="tab active" data-tab="all">All songs</button>
       <button class="tab" data-tab="liked">Liked</button>
     </nav>
-    <section class="library">
-      <div class="section-head"><h2>Your library</h2><span id="songCount">0 tracks</span></div>
-      <div id="empty" class="empty">
-        <div class="empty-icon">♫</div>
-        <h3>Your collection starts here</h3>
-        <p>Add audio files stored on your iPhone or computer. Frequency plays them locally.</p>
-        <button class="primary" id="emptyAdd">Choose music</button>
-      </div>
-      <div id="tracks" class="tracks"></div>
-    </section>
-<section class="library online-library">
-  <div class="section-head">
-    <h2>Online search</h2>
-    <span>Discover music</span>
+
+    <div id="empty" class="empty">
+      <div class="empty-icon">♫</div>
+      <h3>Your collection starts here</h3>
+      <p>Add music from your device to start building your library.</p>
+      <button class="primary" id="emptyAdd">Choose music</button>
+    </div>
+
+    <div id="tracks" class="tracks"></div>
+  </section>
+
+  <section class="library online-library">
+    <div class="section-head">
+      <h2>Explore music</h2>
+      <span>Discover something new</span>
+    </div>
+    <input id="catalogueSearch" type="search" placeholder="Search songs, albums or artists...">
+    <p id="searchStatus"></p>
+    <div id="searchResults" class="tracks"></div>
+  </section>
+
+</main>
+
+<footer class="player">
+  <div class="now">
+    <div id="cover" class="cover">♫</div>
+    <div class="track-meta">
+      <strong id="nowTitle">Nothing playing</strong>
+      <span id="nowArtist">Choose a song to begin</span>
+    </div>
+    <button id="likeCurrent" class="heart" aria-label="Like current song">♡</button>
   </div>
-  <input id="catalogueSearch" type="search" placeholder="Search songs or artists...">
-  <p id="searchStatus"></p>
-  <div id="searchResults" class="tracks"></div>
-</section>
-  </main>
-  <footer class="player">
-    <div class="now">
-      <div id="cover" class="cover">♫</div>
-      <div class="track-meta"><strong id="nowTitle">Nothing playing</strong><span id="nowArtist">Choose a song to begin</span></div>
-      <button id="likeCurrent" class="heart" aria-label="Like current song">♡</button>
+
+  <div class="controls">
+    <div class="buttons">
+      <button id="prev" aria-label="Previous">⏮</button>
+      <button id="play" class="play" aria-label="Play">▶</button>
+      <button id="next" aria-label="Next">⏭</button>
     </div>
-    <div class="controls">
-      <div class="buttons">
-        <button id="prev" aria-label="Previous">⏮</button>
-        <button id="play" class="play" aria-label="Play">▶</button>
-        <button id="next" aria-label="Next">⏭</button>
-      </div>
-      <div class="progress-row"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="100" value="0"><span id="duration">0:00</span></div>
+    <div class="progress-row">
+      <span id="elapsed">0:00</span>
+      <input id="seek" type="range" min="0" max="100" value="0">
+      <span id="duration">0:00</span>
     </div>
-    <div class="volume"><span>🔊</span><input id="volume" type="range" min="0" max="1" step=".01" value=".8"></div>
-  </footer>
-  <audio id="audio"></audio>
-  <script src="app.js"></script>
+  </div>
+
+  <div class="volume">
+    <span>🔊</span>
+    <input id="volume" type="range" min="0" max="1" step=".01" value=".8">
+  </div>
+</footer>
+
+<audio id="audio"></audio>
+<script src="app.js"></script>
 </body>
 </html>
